@@ -1,0 +1,299 @@
+<template>
+  <div class="root">
+    <div class="header">
+      <text class="title">PARTNER</text>
+      <text class="stage-pill">{{ stage }}</text>
+    </div>
+
+    <list class="scroll-list">
+      <!-- Hero Card -->
+      <list-item type="hero" class="hero" style="border-color: {{ accentColor }};">
+        <image src="{{ sprite }}" class="sprite"></image>
+        <text class="name">{{ name }}</text>
+        <text class="evo-txt">{{ evoText }}</text>
+      </list-item>
+
+      <!-- Stats Card -->
+      <list-item type="stats" class="stats-card">
+        <div class="stat-row">
+          <text class="stat-lbl">TOTAL STEPS</text>
+          <text class="stat-val">{{ totalSteps }}</text>
+        </div>
+        <div class="stat-row">
+          <text class="stat-lbl">FORMS</text>
+          <text class="stat-val">{{ unlocked }}/4</text>
+        </div>
+        <div class="stat-row">
+          <text class="stat-lbl">NEXT GOAL</text>
+          <text class="stat-val">{{ goalText }}</text>
+        </div>
+      </list-item>
+
+      <!-- Settings Buttons -->
+      <list-item type="settings" class="settings-wrap">
+        <div class="btn btn-opt" onclick="onToggleSensor">
+          <text class="btn-text">{{ sensorLabel }}</text>
+        </div>
+        <div class="btn btn-opt" onclick="onToggleAwake">
+          <text class="btn-text">{{ awakeLabel }}</text>
+        </div>
+        <div class="btn btn-reset" onclick="onReset">
+          <text class="btn-text">{{ resetLabel }}</text>
+        </div>
+        <div class="btn btn-back" onclick="onBack">
+          <text class="btn-text">BACK</text>
+        </div>
+      </list-item>
+    </list>
+  </div>
+</template>
+
+<script>
+import router from '@system.router'
+import {
+  loadGame,
+  getState,
+  getStageInfo,
+  getNextEvoInfo,
+  getUnlockedFormsCount,
+  toggleAccel,
+  toggleKeepAwake,
+  resetGame,
+  safeVibrate
+} from '../../common/game.js'
+
+export default {
+  private: {
+    sprite: '/common/sprites/egg.png',
+    name: 'DIGITAMA',
+    stage: 'EGG',
+    accentColor: '#5eead4',
+    evoText: 'NEXT AT 15 STEPS',
+    totalSteps: 0,
+    unlocked: 1,
+    goalText: '15 STEPS',
+    sensorLabel: 'SENSOR: LIVE',
+    awakeLabel: 'AWAKE: OFF',
+    resetLabel: 'RESET SAVE',
+    resetConfirm: false,
+    resetTimer: null
+  },
+
+  onInit() {
+    this.refresh()
+  },
+
+  onShow() {
+    this.refresh()
+  },
+
+  onHide() {
+    if (this.resetTimer) {
+      clearTimeout(this.resetTimer)
+      this.resetTimer = null
+    }
+  },
+
+  refresh() {
+    loadGame(() => {
+      const s = getState()
+      const stage = getStageInfo()
+      const next = getNextEvoInfo()
+      this.sprite = stage.sprite
+      this.name = stage.name
+      this.stage = stage.stage
+      this.accentColor = stage.color
+      this.totalSteps = s.totalSteps
+      this.unlocked = getUnlockedFormsCount()
+      this.evoText = next ? 'EVO: ' + next.name : 'FINAL FORM!'
+      this.goalText = next ? next.minSteps + ' STEPS' : 'COMPLETE'
+      this.sensorLabel = 'SENSOR: ' + (s.accelEnabled ? 'LIVE' : 'SIM')
+      this.awakeLabel = 'AWAKE: ' + (s.keepAwake ? 'ON' : 'OFF')
+    })
+  },
+
+  onToggleSensor() {
+    toggleAccel()
+    safeVibrate('short')
+    this.refresh()
+  },
+
+  onToggleAwake() {
+    toggleKeepAwake()
+    safeVibrate('short')
+    this.refresh()
+  },
+
+  onReset() {
+    if (!this.resetConfirm) {
+      this.resetConfirm = true
+      this.resetLabel = 'TAP TO CONFIRM'
+      safeVibrate('short')
+      this.resetTimer = setTimeout(() => {
+        this.resetConfirm = false
+        this.resetLabel = 'RESET SAVE'
+      }, 3000)
+      return
+    }
+    this.resetConfirm = false
+    this.resetLabel = 'RESET DONE!'
+    if (this.resetTimer) {
+      clearTimeout(this.resetTimer)
+      this.resetTimer = null
+    }
+    resetGame()
+    safeVibrate('long')
+    this.refresh()
+    setTimeout(() => {
+      this.resetLabel = 'RESET SAVE'
+    }, 1500)
+  },
+
+  onBack() {
+    safeVibrate('short')
+    router.back()
+  }
+}
+</script>
+
+<style>
+.root {
+  flex-direction: column;
+  align-items: center;
+  width: 192px;
+  height: 490px;
+  background-color: #000000;
+  padding-top: 28px;
+  padding-left: 8px;
+  padding-right: 8px;
+}
+
+.header {
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: center;
+  width: 168px;
+  height: 26px;
+  margin-bottom: 8px;
+}
+
+.title {
+  font-size: 15px;
+  font-weight: bold;
+  color: #c084fc;
+}
+
+.stage-pill {
+  font-size: 11px;
+  font-weight: bold;
+  color: #fde047;
+}
+
+.scroll-list {
+  flex-direction: column;
+  width: 176px;
+  height: 426px;
+}
+
+.hero {
+  flex-direction: column;
+  align-items: center;
+  width: 172px;
+  height: 156px;
+  border-radius: 16px;
+  background-color: #0b241e;
+  border: 2px solid #5eead4;
+  padding-top: 12px;
+  padding-bottom: 10px;
+  margin-bottom: 10px;
+}
+
+.sprite {
+  width: 88px;
+  height: 88px;
+  margin-bottom: 6px;
+}
+
+.name {
+  font-size: 15px;
+  font-weight: bold;
+  color: #ffffff;
+}
+
+.evo-txt {
+  font-size: 10px;
+  font-weight: bold;
+  color: #5eead4;
+}
+
+.stats-card {
+  flex-direction: column;
+  width: 172px;
+  height: 88px;
+  border-radius: 14px;
+  background-color: #0f172a;
+  border: 1px solid #334155;
+  padding-top: 12px;
+  padding-bottom: 10px;
+  padding-left: 12px;
+  padding-right: 12px;
+  margin-bottom: 10px;
+}
+
+.stat-row {
+  flex-direction: row;
+  justify-content: space-between;
+  width: 148px;
+  height: 22px;
+}
+
+.stat-lbl {
+  font-size: 11px;
+  color: #94a3b8;
+}
+
+.stat-val {
+  font-size: 11px;
+  font-weight: bold;
+  color: #f8fafc;
+}
+
+.settings-wrap {
+  flex-direction: column;
+  align-items: center;
+  width: 172px;
+  height: 210px;
+  padding-bottom: 24px;
+}
+
+.btn {
+  flex-direction: row;
+  justify-content: center;
+  align-items: center;
+  width: 168px;
+  height: 40px;
+  border-radius: 14px;
+  margin-bottom: 8px;
+}
+
+.btn-opt {
+  background-color: #1e293b;
+  border: 1px solid #475569;
+}
+
+.btn-reset {
+  background-color: #7f1d1d;
+  border: 1px solid #f87171;
+}
+
+.btn-back {
+  background-color: #0f172a;
+  border: 1px solid #94a3b8;
+}
+
+.btn-text {
+  font-size: 11px;
+  font-weight: bold;
+  color: #f8fafc;
+}
+</style>

@@ -1,0 +1,10 @@
+<script>
+import { loadGame } from './common/game.js'
+
+export default {
+  onCreate() {
+    loadGame()
+  },
+  onDestroy() {}
+}
+</script>

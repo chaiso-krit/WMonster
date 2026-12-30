@@ -1,0 +1,187 @@
+<template>
+  <div class="root">
+    <div class="header">
+      <text class="title">EVOLUTIONS</text>
+      <text class="count">{{ unlocked }}/4</text>
+    </div>
+
+    <list class="form-list">
+      <list-item
+        type="form"
+        class="card"
+        for="{{ items }}"
+        tid="id"
+        style="border-color: {{ $item.border }};"
+      >
+        <image src="{{ $item.sprite }}" class="sprite"></image>
+        <div class="meta">
+          <text class="name">{{ $item.name }}</text>
+          <text class="stage" style="color: {{ $item.color }};">{{ $item.stage }}</text>
+          <text class="req">{{ $item.reqText }}</text>
+        </div>
+      </list-item>
+
+      <list-item type="footer" class="footer">
+        <div class="back-btn" onclick="onBack">
+          <text class="back-text">BACK</text>
+        </div>
+      </list-item>
+    </list>
+  </div>
+</template>
+
+<script>
+import router from '@system.router'
+import { EVOLUTION_STAGES } from '../../common/monsters.js'
+import { loadGame, getState, getUnlockedFormsCount, safeVibrate } from '../../common/game.js'
+
+export default {
+  private: {
+    unlocked: 1,
+    items: []
+  },
+
+  onInit() {
+    this.buildList()
+  },
+
+  onShow() {
+    this.buildList()
+  },
+
+  buildList() {
+    loadGame(() => {
+      const s = getState()
+      this.unlocked = getUnlockedFormsCount()
+      const list = []
+      for (let i = 0; i < EVOLUTION_STAGES.length; i++) {
+        const f = EVOLUTION_STAGES[i]
+        const open = s.totalSteps >= f.minSteps
+        list.push({
+          id: f.id,
+          name: open ? f.name : '???',
+          stage: f.stage,
+          color: open ? f.color : '#64748b',
+          border: open ? f.color : '#1e293b',
+          sprite: open ? f.sprite : f.sil,
+          reqText: open ? 'UNLOCKED!' : f.minSteps + ' STEPS'
+        })
+      }
+      this.items = list
+    })
+  },
+
+  onBack() {
+    safeVibrate('short')
+    router.back()
+  }
+}
+</script>
+
+<style>
+.root {
+  flex-direction: column;
+  align-items: center;
+  width: 192px;
+  height: 490px;
+  background-color: #000000;
+  padding-top: 28px;
+  padding-left: 8px;
+  padding-right: 8px;
+}
+
+.header {
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: center;
+  width: 168px;
+  height: 26px;
+  margin-bottom: 10px;
+}
+
+.title {
+  font-size: 15px;
+  font-weight: bold;
+  color: #60a5fa;
+}
+
+.count {
+  font-size: 13px;
+  font-weight: bold;
+  color: #fde047;
+}
+
+.form-list {
+  flex-direction: column;
+  width: 176px;
+  height: 424px;
+}
+
+.card {
+  flex-direction: row;
+  align-items: center;
+  width: 172px;
+  height: 76px;
+  border-radius: 16px;
+  background-color: #0f172a;
+  border: 2px solid #334155;
+  padding-left: 8px;
+  padding-right: 8px;
+  margin-bottom: 10px;
+}
+
+.sprite {
+  width: 56px;
+  height: 56px;
+  margin-right: 10px;
+}
+
+.meta {
+  flex-direction: column;
+  justify-content: center;
+  width: 90px;
+  height: 58px;
+}
+
+.name {
+  font-size: 13px;
+  font-weight: bold;
+  color: #f8fafc;
+}
+
+.stage {
+  font-size: 10px;
+  font-weight: bold;
+}
+
+.req {
+  font-size: 10px;
+  color: #94a3b8;
+}
+
+.footer {
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 172px;
+  height: 68px;
+  padding-bottom: 18px;
+}
+
+.back-btn {
+  flex-direction: row;
+  justify-content: center;
+  align-items: center;
+  width: 148px;
+  height: 40px;
+  border-radius: 20px;
+  background-color: #1e293b;
+  border: 1px solid #64748b;
+}
+
+.back-text {
+  font-size: 13px;
+  font-weight: bold;
+  color: #f8fafc;
+}
+</style>

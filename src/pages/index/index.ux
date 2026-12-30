@@ -1,0 +1,496 @@
+<template>
+  <div class="root">
+    <!-- Top Header -->
+    <div class="header">
+      <text class="title">{{ partnerName }}</text>
+      <div class="badge" onclick="onToggleMode">
+        <text class="badge-text">{{ modeLabel }}</text>
+      </div>
+    </div>
+
+    <!-- Digivice LCD Screen -->
+    <div class="lcd" style="border-color: {{ accentColor }};" onclick="onTapSprite">
+      <div class="lcd-top">
+        <text class="stage-text" style="color: {{ accentColor }};">{{ stageLabel }}</text>
+        <text class="form-count">{{ unlockedCount }}/4</text>
+      </div>
+      <div class="sprite-wrap">
+        <image
+          src="{{ sprite }}"
+          class="sprite"
+          style="margin-top: {{ bobOffset }}px;"
+        ></image>
+      </div>
+      <div class="lcd-bottom">
+        <text class="banner-text">{{ statusText }}</text>
+      </div>
+    </div>
+
+    <!-- Big Step Counter -->
+    <div class="steps-box">
+      <text class="steps-num">{{ totalSteps }}</text>
+      <text class="steps-lbl">TOTAL STEPS</text>
+    </div>
+
+    <!-- Evolution Progress Bar -->
+    <div class="evo-section">
+      <div class="evo-row">
+        <text class="evo-lbl">{{ evoLabel }}</text>
+        <text class="evo-val">{{ evoVal }}</text>
+      </div>
+      <div class="evo-track">
+        <div
+          class="evo-fill"
+          style="width: {{ evoWidth }}px; background-color: {{ accentColor }};"
+        ></div>
+      </div>
+    </div>
+
+    <!-- Primary Walk / Step Action -->
+    <div class="step-btn" onclick="onManualStep">
+      <text class="step-btn-text">+1 STEP</text>
+    </div>
+
+    <!-- Bottom Navigation -->
+    <div class="nav-row">
+      <div class="nav-btn nav-forms" onclick="onOpenForms">
+        <text class="nav-btn-text">FORMS</text>
+      </div>
+      <div class="nav-btn nav-info" onclick="onOpenPartner">
+        <text class="nav-btn-text">INFO</text>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script>
+import router from '@system.router'
+import {
+  loadGame,
+  getState,
+  getStageInfo,
+  getNextEvoInfo,
+  getUnlockedFormsCount,
+  addSteps,
+  startPedometer,
+  stopPedometer,
+  toggleAccel,
+  safeVibrate,
+  saveGameImmediate
+} from '../../common/game.js'
+
+export default {
+  private: {
+    partnerName: 'DIGITAMA',
+    stageLabel: 'EGG',
+    accentColor: '#5eead4',
+    sprite: '/common/sprites/egg.png',
+    unlockedCount: 1,
+    totalSteps: 0,
+    evoLabel: 'HATCH',
+    evoVal: '0/15',
+    evoWidth: 0,
+    modeLabel: 'ACC',
+    statusText: 'WALK TO HATCH',
+    bobOffset: 0,
+    bobFrame: 0,
+    animTimer: null,
+    bannerTimer: null,
+    sensorOk: true
+  },
+
+  onInit() {
+    loadGame(() => {
+      this.refresh()
+    })
+  },
+
+  onShow() {
+    loadGame(() => {
+      const s = getState()
+      this.refresh()
+      this.startAnim()
+      if (s.accelEnabled) {
+        this.attachSensor()
+      }
+    })
+  },
+
+  onHide() {
+    this.stopAnim()
+    stopPedometer()
+    this.clearBannerTimer()
+    saveGameImmediate()
+  },
+
+  onDestroy() {
+    this.stopAnim()
+    stopPedometer()
+    this.clearBannerTimer()
+    saveGameImmediate()
+  },
+
+  startAnim() {
+    this.stopAnim()
+    this.animTimer = setInterval(() => {
+      this.bobFrame = this.bobFrame === 0 ? 1 : 0
+      this.bobOffset = this.bobFrame === 0 ? 0 : 8
+    }, 520)
+  },
+
+  stopAnim() {
+    if (this.animTimer) {
+      clearInterval(this.animTimer)
+      this.animTimer = null
+    }
+  },
+
+  clearBannerTimer() {
+    if (this.bannerTimer) {
+      clearTimeout(this.bannerTimer)
+      this.bannerTimer = null
+    }
+  },
+
+  attachSensor() {
+    const ok = startPedometer(
+      () => {
+        this.handleStep(1)
+      },
+      () => {
+        this.sensorOk = false
+        this.modeLabel = 'SIM'
+        this.showTempStatus('TAP +1 TO WALK')
+      }
+    )
+    this.sensorOk = ok
+    this.modeLabel = ok ? 'ACC' : 'SIM'
+  },
+
+  refresh() {
+    const s = getState()
+    const stage = getStageInfo()
+    const next = getNextEvoInfo()
+    this.partnerName = stage.name
+    this.stageLabel = stage.stage
+    this.accentColor = stage.color
+    this.sprite = stage.sprite
+    this.unlockedCount = getUnlockedFormsCount()
+    this.totalSteps = s.totalSteps
+
+    if (next) {
+      const prevMin = stage.minSteps
+      const span = Math.max(1, next.minSteps - prevMin)
+      const done = Math.max(0, Math.min(span, s.totalSteps - prevMin))
+      const left = Math.max(0, next.minSteps - s.totalSteps)
+      this.evoLabel = stage.id === 'egg' ? 'HATCH' : 'NEXT: ' + next.name
+      this.evoVal = s.totalSteps + '/' + next.minSteps
+      this.evoWidth = Math.round(160 * (done / span))
+      if (!this.bannerTimer) {
+        this.statusText = left + ' STEPS LEFT'
+      }
+    } else {
+      this.evoLabel = 'MAX FORM'
+      this.evoVal = 'MAX!'
+      this.evoWidth = 160
+      if (!this.bannerTimer) {
+        this.statusText = 'FINAL FORM!'
+      }
+    }
+
+    if (!s.accelEnabled) {
+      this.modeLabel = 'SIM'
+    } else {
+      this.modeLabel = this.sensorOk ? 'ACC' : 'SIM'
+    }
+  },
+
+  showTempStatus(msg) {
+    this.statusText = msg
+    this.clearBannerTimer()
+    this.bannerTimer = setTimeout(() => {
+      this.bannerTimer = null
+      this.refresh()
+    }, 2000)
+  },
+
+  handleStep(count) {
+    const evolved = addSteps(count)
+    this.bobOffset = 12
+    setTimeout(() => {
+      this.bobOffset = 0
+    }, 120)
+
+    if (evolved) {
+      this.showTempStatus(evolved.id === 'pixy' ? 'HATCHED! ' + evolved.name : 'EVOLVED! ' + evolved.name)
+    }
+    this.refresh()
+  },
+
+  onManualStep() {
+    safeVibrate('short')
+    this.handleStep(1)
+  },
+
+  onTapSprite() {
+    safeVibrate('short')
+    this.bobOffset = 12
+    setTimeout(() => {
+      this.bobOffset = 0
+    }, 140)
+    const next = getNextEvoInfo()
+    if (next) {
+      const msgs = ['KEEP WALKING!', 'HAPPY!', 'FEELS GOOD!']
+      this.showTempStatus(msgs[this.totalSteps % msgs.length])
+    } else {
+      this.showTempStatus('PROUD CHAMPION!')
+    }
+  },
+
+  onToggleMode() {
+    const enabled = toggleAccel()
+    if (enabled) {
+      this.attachSensor()
+      this.showTempStatus(this.sensorOk ? 'ACCEL ON' : 'NO SENSOR')
+    } else {
+      stopPedometer()
+      this.modeLabel = 'SIM'
+      this.showTempStatus('SIM MODE')
+    }
+    safeVibrate('short')
+  },
+
+  onOpenForms() {
+    router.push({
+      uri: '/pages/forms'
+    })
+  },
+
+  onOpenPartner() {
+    router.push({
+      uri: '/pages/partner'
+    })
+  }
+}
+</script>
+
+<style>
+.root {
+  flex-direction: column;
+  align-items: center;
+  width: 192px;
+  height: 490px;
+  background-color: #000000;
+  padding-top: 26px;
+  padding-bottom: 24px;
+  padding-left: 10px;
+  padding-right: 10px;
+}
+
+.header {
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: center;
+  width: 168px;
+  height: 24px;
+  margin-bottom: 10px;
+}
+
+.title {
+  font-size: 16px;
+  font-weight: bold;
+  color: #e2fff4;
+}
+
+.badge {
+  flex-direction: row;
+  justify-content: center;
+  align-items: center;
+  width: 44px;
+  height: 20px;
+  border-radius: 10px;
+  background-color: #134e4a;
+  border: 1px solid #2dd4bf;
+}
+
+.badge-text {
+  font-size: 10px;
+  font-weight: bold;
+  color: #99f6e4;
+}
+
+.lcd {
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: center;
+  width: 168px;
+  height: 156px;
+  background-color: #0b241e;
+  border-radius: 18px;
+  border: 2px solid #5eead4;
+  padding-top: 6px;
+  padding-bottom: 6px;
+  padding-left: 8px;
+  padding-right: 8px;
+  margin-bottom: 10px;
+}
+
+.lcd-top {
+  flex-direction: row;
+  justify-content: space-between;
+  width: 148px;
+  height: 16px;
+}
+
+.stage-text {
+  font-size: 10px;
+  font-weight: bold;
+  color: #5eead4;
+}
+
+.form-count {
+  font-size: 10px;
+  font-weight: bold;
+  color: #fde047;
+}
+
+.sprite-wrap {
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  width: 120px;
+  height: 102px;
+}
+
+.sprite {
+  width: 90px;
+  height: 90px;
+}
+
+.lcd-bottom {
+  flex-direction: row;
+  justify-content: center;
+  align-items: center;
+  width: 150px;
+  height: 18px;
+}
+
+.banner-text {
+  font-size: 11px;
+  font-weight: bold;
+  color: #e2fff4;
+}
+
+.steps-box {
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 168px;
+  height: 60px;
+  margin-bottom: 10px;
+}
+
+.steps-num {
+  font-size: 38px;
+  font-weight: bold;
+  color: #ffffff;
+}
+
+.steps-lbl {
+  font-size: 10px;
+  font-weight: bold;
+  color: #5eead4;
+}
+
+.evo-section {
+  flex-direction: column;
+  width: 160px;
+  height: 34px;
+  margin-bottom: 12px;
+}
+
+.evo-row {
+  flex-direction: row;
+  justify-content: space-between;
+  width: 160px;
+  height: 16px;
+  margin-bottom: 4px;
+}
+
+.evo-lbl {
+  font-size: 10px;
+  font-weight: bold;
+  color: #94a3b8;
+}
+
+.evo-val {
+  font-size: 10px;
+  font-weight: bold;
+  color: #f8fafc;
+}
+
+.evo-track {
+  flex-direction: row;
+  width: 160px;
+  height: 10px;
+  border-radius: 5px;
+  background-color: #1e293b;
+}
+
+.evo-fill {
+  height: 10px;
+  border-radius: 5px;
+  background-color: #5eead4;
+}
+
+.step-btn {
+  flex-direction: row;
+  justify-content: center;
+  align-items: center;
+  width: 168px;
+  height: 46px;
+  border-radius: 23px;
+  background-color: #0d9488;
+  border: 2px solid #5eead4;
+  margin-bottom: 12px;
+}
+
+.step-btn-text {
+  font-size: 16px;
+  font-weight: bold;
+  color: #ffffff;
+}
+
+.nav-row {
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: center;
+  width: 168px;
+  height: 42px;
+}
+
+.nav-btn {
+  flex-direction: row;
+  justify-content: center;
+  align-items: center;
+  width: 80px;
+  height: 40px;
+  border-radius: 14px;
+}
+
+.nav-forms {
+  background-color: #1e3a8a;
+  border: 1px solid #60a5fa;
+}
+
+.nav-info {
+  background-color: #3b0764;
+  border: 1px solid #c084fc;
+}
+
+.nav-btn-text {
+  font-size: 12px;
+  font-weight: bold;
+  color: #f8fafc;
+}
+</style>
