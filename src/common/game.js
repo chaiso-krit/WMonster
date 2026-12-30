@@ -1,4 +1,4 @@
-// Pure step-to-evolve engine for StepMon (Xiaomi Smart Band 9)
+// Pure step-to-evolve engine for WMonster (Xiaomi Smart Band 9)
 import storage from '@system.storage'
 import vibrator from '@system.vibrator'
 import sensor from '@system.sensor'
@@ -9,7 +9,7 @@ import {
   getUnlockedCount
 } from './monsters.js'
 
-const SAVE_KEY = 'stepmon_evo_v1'
+const SAVE_KEY = 'wmonster_evo_v1'
 
 function createDefaultState() {
   return {

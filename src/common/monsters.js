@@ -1,4 +1,4 @@
-// Evolution stages for StepMon (Xiaomi Smart Band 9)
+// Evolution stages for WMonster (Xiaomi Smart Band 9)
 
 export const EVOLUTION_STAGES = [
   {

@@ -1,35 +1,39 @@
-## 快速上手
+# WMonster
 
-### 1. 开发
+A step-to-evolve virtual pet quick app for Xiaomi Smart Band 9.
 
-```
+## Quick Start
+
+### 1. Development
+
+```bash
 npm install
 npm run start
 ```
 
-### 2. 构建
+### 2. Build
 
-```
+```bash
 npm run build
 npm run release
 ```
 
-### 4. 代码规范化配置
-代码规范化可以帮助开发者在git commit前进行代码校验、格式化、commit信息校验
+### 3. Code Quality Setup
 
-使用前提：必须先关联git
+Code quality hooks help validate code, format files, and check commit messages before each git commit.
+
+Prerequisite: The project must be initialized and linked with git first.
 
 macOS or Linux
-```
+```bash
 sh husky.sh
 ```
 
-windows
-```
+Windows
+```bash
 ./husky.sh
 ```
 
+## Learn More
 
-## 了解更多
-
-你可以通过我们的[官方文档](https://iot.mi.com/vela/quickapp)熟悉和了解快应用。
+Check out the [official documentation](https://iot.mi.com/vela/quickapp) to learn more about Xiaomi Vela Quick Apps.
